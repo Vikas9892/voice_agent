@@ -4,6 +4,7 @@ import numpy as np
 
 from app.audio.playback import play_audio, stop_playback
 from app.audio.preprocessing import preprocess_audio
+from app.audio.wakeword import WakeWordDetector, default_wake_detector, synthesize_chime
 from app.config import settings
 from app.conversation.cancellation import CancellationCoordinator
 from app.conversation.gate import PlaybackGate
@@ -41,6 +42,7 @@ class StreamingVoiceOrchestrator:
         broadcaster=None,
         tool_matcher: FastToolMatcher | None = None,
         session_recorder=None,
+        wake_detector: WakeWordDetector | None = None,
     ):
         self.turn_manager = turn_manager
         self.stt = stt
@@ -57,6 +59,7 @@ class StreamingVoiceOrchestrator:
         self.broadcaster = broadcaster
         self.tool_matcher = tool_matcher if tool_matcher is not None else FastToolMatcher()
         self.session_recorder = session_recorder
+        self.wake_detector = wake_detector or default_wake_detector
         self.audio_queue: asyncio.Queue = asyncio.Queue()
         self.active_turn_task: asyncio.Task | None = None
         self.active_metrics: TurnMetrics | None = None
@@ -133,6 +136,31 @@ class StreamingVoiceOrchestrator:
                 speculative_task.cancel()
             self.turn_manager.reset()
             return
+
+        # Check wake word activation gating
+        if self.wake_detector and self.wake_detector.config.enabled:
+            allow_turn, cmd, is_new_wake = self.wake_detector.should_process_turn(transcript)
+            if is_new_wake:
+                self._emit("wakeword_triggered", {
+                    "turn_id": turn_id,
+                    "wake_phrase": self.wake_detector.config.wake_phrase,
+                    "raw_transcript": transcript,
+                    "command": cmd,
+                })
+                try:
+                    chime = synthesize_chime(sample_rate=self.sample_rate)
+                    import sounddevice as sd
+                    sd.play(chime, samplerate=self.sample_rate)
+                except Exception:
+                    pass
+
+            if not allow_turn:
+                if speculative_task and not speculative_task.done():
+                    speculative_task.cancel()
+                self.turn_manager.reset()
+                return
+
+            transcript = cmd if cmd else transcript
 
         print(f"\n[User (Turn {turn_id})]: {transcript}")
         self._emit("final_transcript", {"turn_id": turn_id, "text": transcript})
@@ -344,6 +372,8 @@ class StreamingVoiceOrchestrator:
                 frame = await self.audio_queue.get()
                 new_state, completed_audio = self.turn_manager.process_frame(frame)
                 state_str = new_state.name if hasattr(new_state, "name") else str(new_state)
+                if new_state == TurnState.IDLE and self.wake_detector and self.wake_detector.config.enabled and not self.wake_detector.is_awake():
+                    state_str = "STANDBY"
                 self._emit("state_change", {"state": state_str})
 
                 if new_state == TurnState.INTERRUPTED:
