@@ -15,6 +15,7 @@ import numpy as np
 from app.audio.agc import AutoGainController
 from app.audio.noise_profiler import AmbientNoiseProfiler
 from app.audio.session_recorder import SessionAudioRecorder
+from app.audio.wakeword import WakeWordConfig, WakeWordDetector, default_wake_detector, synthesize_chime
 from app.config import settings
 from app.knowledge.retriever import LocalKnowledgeBase
 from app.llm.personas import default_persona_manager
@@ -114,6 +115,10 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
     app.state.knowledge_base = knowledge_base
     app.state.rag_enabled = getattr(llm_ref, "rag_enabled", True) if llm_ref else True
     app.state.prosody_manager = prosody_manager
+    wake_detector = getattr(orchestrator, "wake_detector", None) if orchestrator else None
+    if not wake_detector or not isinstance(wake_detector, WakeWordDetector):
+        wake_detector = WakeWordDetector()
+    app.state.wake_detector = wake_detector
 
     @app.get("/health")
     async def health_check():
@@ -204,6 +209,42 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
             "voices": prosody_mgr.list_voices(),
             "active_voice": prosody_mgr.config.voice_name,
         }
+
+    @app.get("/api/wakeword/config")
+    async def get_wakeword_config():
+        w_det = getattr(app.state, "wake_detector", wake_detector)
+        return {
+            **w_det.config.to_dict(),
+            "is_awake": w_det.is_awake(),
+            "time_until_sleep": w_det.time_until_sleep(),
+            "available_phrases": w_det.AVAILABLE_WAKE_PHRASES,
+        }
+
+    @app.post("/api/wakeword/config")
+    async def update_wakeword_config(payload: Dict[str, Any]):
+        w_det = getattr(app.state, "wake_detector", wake_detector)
+        updated_cfg = w_det.update_config(**payload)
+        if orchestrator and hasattr(orchestrator, "wake_detector"):
+            orchestrator.wake_detector.config = updated_cfg
+        res_data = {
+            **updated_cfg.to_dict(),
+            "is_awake": w_det.is_awake(),
+            "time_until_sleep": w_det.time_until_sleep(),
+        }
+        await broadcaster.broadcast("wakeword_config_updated", res_data)
+        return {"status": "ok", "config": res_data}
+
+    @app.post("/api/wakeword/trigger")
+    async def trigger_wakeword(payload: Dict[str, Any] = None):
+        w_det = getattr(app.state, "wake_detector", wake_detector)
+        wake_time = w_det.trigger_wake()
+        event_payload = {
+            "wake_phrase": w_det.config.wake_phrase,
+            "wake_time": wake_time,
+            "manual": True,
+        }
+        await broadcaster.broadcast("wakeword_triggered", event_payload)
+        return {"status": "awake", "is_awake": True, "time_until_sleep": w_det.time_until_sleep()}
 
     @app.get("/api/sessions")
     async def get_sessions():
@@ -349,6 +390,8 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                     "barge_in_enabled": settings.barge_in_enabled,
                     "active_persona": default_persona_manager.active_persona.name,
                     "speech_rate": getattr(app.state, "prosody_manager", default_prosody_manager).config.speech_rate,
+                    "wakeword_enabled": getattr(app.state, "wake_detector", wake_detector).config.enabled,
+                    "wake_phrase": getattr(app.state, "wake_detector", wake_detector).config.wake_phrase,
                 },
                 "timestamp": time.time(),
             })
@@ -414,6 +457,22 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                                     )
 
                                 if transcript and transcript.strip():
+                                    w_det = getattr(app.state, "wake_detector", wake_detector)
+                                    if w_det.config.enabled:
+                                        allow_turn, cmd, is_new_wake = w_det.should_process_turn(transcript)
+                                        if is_new_wake:
+                                            await broadcaster.broadcast("wakeword_triggered", {
+                                                "wake_phrase": w_det.config.wake_phrase,
+                                                "raw_transcript": transcript,
+                                                "command": cmd,
+                                            })
+                                            # Send synthesized chime bytes to browser
+                                            chime = synthesize_chime(sample_rate=settings.audio_sample_rate)
+                                            await websocket.send_bytes(chime.tobytes())
+                                        if not allow_turn:
+                                            continue
+                                        transcript = cmd if cmd else transcript
+
                                     await websocket.send_text(json.dumps({"type": "transcript", "text": transcript}))
                                     tool_matcher = getattr(orchestrator, "tool_matcher", None)
                                     tool_match = tool_matcher.match_and_execute(transcript) if tool_matcher else None

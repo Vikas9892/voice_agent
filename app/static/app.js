@@ -188,6 +188,27 @@
         speechRateSlider.value = data.speech_rate;
         if (speechRateVal) speechRateVal.textContent = `${Number(data.speech_rate).toFixed(2)}x`;
       }
+      if (wakewordToggle && data.wakeword_enabled !== undefined) {
+        wakewordToggle.checked = Boolean(data.wakeword_enabled);
+        if (wakewordPhraseRow) wakewordPhraseRow.style.display = data.wakeword_enabled ? 'flex' : 'none';
+      }
+      if (wakewordPhraseSelect && data.wake_phrase) {
+        wakewordPhraseSelect.value = data.wake_phrase;
+      }
+    } else if (type === 'wakeword_triggered') {
+      updateTurnState('USER_SPEAKING');
+      if (partialTranscript) {
+        partialTranscript.textContent = `🔔 Wake word detected: "${data.wake_phrase}"!`;
+        partialTranscript.style.color = '#10b981';
+      }
+    } else if (type === 'wakeword_config_updated') {
+      if (wakewordToggle && data.enabled !== undefined) {
+        wakewordToggle.checked = Boolean(data.enabled);
+        if (wakewordPhraseRow) wakewordPhraseRow.style.display = data.enabled ? 'flex' : 'none';
+      }
+      if (wakewordPhraseSelect && data.wake_phrase) {
+        wakewordPhraseSelect.value = data.wake_phrase;
+      }
     }
   }
 
@@ -362,6 +383,52 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ speech_rate: val }),
+      });
+    });
+  }
+
+  // Wake Word Management
+  const wakewordToggle = document.getElementById('wakeword-toggle');
+  const wakewordPhraseSelect = document.getElementById('wakeword-phrase-select');
+  const wakewordPhraseRow = document.getElementById('wakeword-phrase-row');
+
+  async function loadWakewordConfig() {
+    try {
+      const resp = await fetch('/api/wakeword/config');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (wakewordToggle) {
+          wakewordToggle.checked = Boolean(data.enabled);
+          if (wakewordPhraseRow) wakewordPhraseRow.style.display = data.enabled ? 'flex' : 'none';
+        }
+        if (wakewordPhraseSelect && data.wake_phrase) {
+          wakewordPhraseSelect.value = data.wake_phrase;
+        }
+      }
+    } catch (e) {
+      console.warn('Wakeword config fetch error', e);
+    }
+  }
+
+  if (wakewordToggle) {
+    wakewordToggle.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      if (wakewordPhraseRow) wakewordPhraseRow.style.display = enabled ? 'flex' : 'none';
+      await fetch('/api/wakeword/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+    });
+  }
+
+  if (wakewordPhraseSelect) {
+    wakewordPhraseSelect.addEventListener('change', async (e) => {
+      const phrase = e.target.value;
+      await fetch('/api/wakeword/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wake_phrase: phrase }),
       });
     });
   }
@@ -777,6 +844,7 @@
   fetchMetrics();
   loadPersonas();
   loadTtsConfig();
+  loadWakewordConfig();
   loadSessions();
   loadKnowledge();
 })();

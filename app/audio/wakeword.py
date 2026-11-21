@@ -88,9 +88,9 @@ class WakeWordDetector:
         self.last_wake_time = 0.0
 
     def time_until_sleep(self) -> float:
-        """Seconds remaining before returning to standby, or 0.0 if already dormant."""
+        """Seconds remaining before returning to standby, or 0.0 if already dormant (-1.0 if hands-free disabled)."""
         if not self.config.enabled:
-            return float("inf")
+            return -1.0
         remaining = self.config.timeout_seconds - (time.time() - self.last_wake_time)
         return max(0.0, round(remaining, 1))
 

@@ -232,4 +232,19 @@ This project is built strictly in modular vertical slices. Each phase produces a
   - [x] Personas switch both LLM persona prompts and prosody speech rates automatically.
   - [x] REST API and WebSocket events synchronize prosody state live to connected web clients.
 
+---
+
+### ✅ Phase 17: Streaming Wake Word Engine, Hands-Free Voice Activation & Auditory Feedback Chimes [Completed]
+**Objective:** Provide hands-free keyword activation, dormant standby gating, and auditory feedback chimes with zero external C/model dependencies.
+- **Components:**
+  1. `app/audio/wakeword.py`: `WakeWordConfig`, `WakeWordDetector` with phrase matching, fuzzy similarity fallback, command extraction, standby timeout tracking, and NumPy harmonic chime synthesis.
+  2. `app/conversation/orchestrator.py`: Turn gating preventing unintentional LLM invocation during dormant standby and playing acoustic wake chimes upon activation.
+  3. `app/api/server.py`: REST endpoints (`GET /api/wakeword/config`, `POST /api/wakeword/config`, `POST /api/wakeword/trigger`), WebSocket `/ws/voice` audio chime streaming, and event broadcasting (`wakeword_triggered`, `wakeword_config_updated`).
+  4. `app/static/`: Dashboard hands-free toggle switch, wake phrase selector, and live status pill synchronization.
+- **Acceptance Criteria:**
+  - [x] Dormant agent ignores ambient noise and speech until the configured wake phrase is detected.
+  - [x] Wake word triggers acoustic chime feedback and activates conversation mode.
+  - [x] Compound commands (e.g. *"Hey Voice, what time is it?"*) extract the command and execute immediately in a single turn.
+  - [x] Active session times out gracefully back to standby after user silence.
+
 

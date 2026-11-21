@@ -92,6 +92,22 @@
             </label>
             <span class="toggle-label">Automatic Gain Control (AGC)</span>
           </div>
+          <div class="toggle-row">
+            <label class="switch">
+              <input type="checkbox" id="wakeword-toggle">
+              <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">Hands-Free Wake Word Mode</span>
+          </div>
+          <div class="control-row" id="wakeword-phrase-row" style="display: none;">
+            <label for="wakeword-phrase-select">Wake Phrase:</label>
+            <select id="wakeword-phrase-select" class="styled-select">
+              <option value="hey voice">"Hey Voice"</option>
+              <option value="computer">"Computer"</option>
+              <option value="jarvis">"Jarvis"</option>
+              <option value="assistant">"Assistant"</option>
+            </select>
+          </div>
           <div class="control-row">
             <button class="btn-refresh" id="btn-calibrate-mic" style="width: 100%; margin-top: 4px;">🎯 Calibrate Ambient Noise</button>
           </div>
