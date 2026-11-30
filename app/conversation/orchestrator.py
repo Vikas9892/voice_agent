@@ -2,6 +2,7 @@ import asyncio
 import time
 import numpy as np
 
+from app.audio.emotion import AcousticEmotionClassifier, default_emotion_classifier
 from app.audio.playback import play_audio, stop_playback
 from app.audio.preprocessing import preprocess_audio
 from app.audio.wakeword import WakeWordDetector, default_wake_detector, synthesize_chime
@@ -43,6 +44,7 @@ class StreamingVoiceOrchestrator:
         tool_matcher: FastToolMatcher | None = None,
         session_recorder=None,
         wake_detector: WakeWordDetector | None = None,
+        emotion_classifier: AcousticEmotionClassifier | None = None,
     ):
         self.turn_manager = turn_manager
         self.stt = stt
@@ -60,6 +62,7 @@ class StreamingVoiceOrchestrator:
         self.tool_matcher = tool_matcher if tool_matcher is not None else FastToolMatcher()
         self.session_recorder = session_recorder
         self.wake_detector = wake_detector or default_wake_detector
+        self.emotion_classifier = emotion_classifier or default_emotion_classifier
         self.audio_queue: asyncio.Queue = asyncio.Queue()
         self.active_turn_task: asyncio.Task | None = None
         self.active_metrics: TurnMetrics | None = None
@@ -161,6 +164,35 @@ class StreamingVoiceOrchestrator:
                 return
 
             transcript = cmd if cmd else transcript
+
+        # Phase 18: Acoustic Emotion & Sentiment Classification
+        active_emotion = None
+        original_prosody = None
+        if self.emotion_classifier and self.emotion_classifier.config.enabled:
+            active_emotion = self.emotion_classifier.analyze(audio_buffer, transcript, sample_rate=self.sample_rate)
+            self._emit("emotion_detected", {
+                "turn_id": turn_id,
+                "emotion": active_emotion.emotion.value,
+                "confidence": active_emotion.confidence,
+                "empathy_prompt": active_emotion.empathy_prompt,
+                "prosody_delta": active_emotion.prosody_delta,
+            })
+            if active_emotion.empathy_prompt and self.emotion_classifier.config.adapt_prompt and hasattr(self.llm, "active_empathy_guidance"):
+                self.llm.active_empathy_guidance = active_emotion.empathy_prompt
+
+            if (
+                active_emotion.prosody_delta
+                and self.emotion_classifier.config.adapt_prosody
+                and hasattr(self.tts, "prosody")
+                and hasattr(self.tts.prosody, "speech_rate")
+            ):
+                orig_rate = self.tts.prosody.speech_rate
+                orig_pitch = self.tts.prosody.pitch_factor
+                delta_rate = active_emotion.prosody_delta.get("speech_rate", 1.0)
+                delta_pitch = active_emotion.prosody_delta.get("pitch_factor", 1.0)
+                self.tts.prosody.speech_rate = round(max(min(orig_rate * delta_rate, 2.0), 0.5), 2)
+                self.tts.prosody.pitch_factor = round(max(min(orig_pitch * delta_pitch, 2.0), 0.5), 2)
+                original_prosody = (orig_rate, orig_pitch)
 
         print(f"\n[User (Turn {turn_id})]: {transcript}")
         self._emit("final_transcript", {"turn_id": turn_id, "text": transcript})
@@ -299,8 +331,16 @@ class StreamingVoiceOrchestrator:
         full_response = " ".join(played_sentences).strip()
         metrics.mark("main_llm_generation_completed")
 
+        # Reset active empathy prompt and prosody
+        if hasattr(self.llm, "active_empathy_guidance"):
+            self.llm.active_empathy_guidance = None
+        if original_prosody and hasattr(self.tts, "prosody"):
+            self.tts.prosody.speech_rate, self.tts.prosody.pitch_factor = original_prosody
+
         if interrupted or self.cancellation.is_cancelled():
             summary = self.metrics_logger.record_turn(metrics)
+            if active_emotion:
+                summary["emotion"] = active_emotion.emotion.value
             self._emit("turn_interrupted", summary)
             self.turn_manager.reset()
             return
@@ -314,6 +354,8 @@ class StreamingVoiceOrchestrator:
         self.turn_manager.reset()
         self._emit("state_change", {"state": "IDLE"})
         summary = self.metrics_logger.record_turn(metrics)
+        if active_emotion:
+            summary["emotion"] = active_emotion.emotion.value
         self._emit("turn_completed", summary)
         if self.session_recorder:
             agent_audio_full = np.concatenate(played_audio_chunks) if played_audio_chunks else None
