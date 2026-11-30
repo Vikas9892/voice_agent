@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 import numpy as np
 
 from app.audio.agc import AutoGainController
+from app.audio.emotion import AcousticEmotionClassifier, default_emotion_classifier, EmotionConfig, UserEmotion
 from app.audio.noise_profiler import AmbientNoiseProfiler
 from app.audio.session_recorder import SessionAudioRecorder
 from app.audio.wakeword import WakeWordConfig, WakeWordDetector, default_wake_detector, synthesize_chime
@@ -119,6 +120,10 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
     if not wake_detector or not isinstance(wake_detector, WakeWordDetector):
         wake_detector = WakeWordDetector()
     app.state.wake_detector = wake_detector
+    emotion_classifier = getattr(orchestrator, "emotion_classifier", None) if orchestrator else None
+    if not emotion_classifier or not isinstance(emotion_classifier, AcousticEmotionClassifier):
+        emotion_classifier = AcousticEmotionClassifier()
+    app.state.emotion_classifier = emotion_classifier
 
     @app.get("/health")
     async def health_check():
@@ -245,6 +250,38 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
         }
         await broadcaster.broadcast("wakeword_triggered", event_payload)
         return {"status": "awake", "is_awake": True, "time_until_sleep": w_det.time_until_sleep()}
+
+    @app.get("/api/emotion/config")
+    async def get_emotion_config():
+        emo = getattr(app.state, "emotion_classifier", emotion_classifier)
+        return {
+            **emo.config.to_dict(),
+            "available_emotions": [e.value for e in UserEmotion],
+        }
+
+    @app.post("/api/emotion/config")
+    async def update_emotion_config(payload: Dict[str, Any]):
+        emo = getattr(app.state, "emotion_classifier", emotion_classifier)
+        updated_cfg = emo.update_config(**payload)
+        if orchestrator and hasattr(orchestrator, "emotion_classifier"):
+            orchestrator.emotion_classifier.config = updated_cfg
+        res_data = updated_cfg.to_dict()
+        await broadcaster.broadcast("emotion_config_updated", res_data)
+        return {"status": "ok", "config": res_data}
+
+    @app.post("/api/emotion/analyze")
+    async def analyze_emotion_post(payload: Dict[str, Any]):
+        emo = getattr(app.state, "emotion_classifier", emotion_classifier)
+        text = str(payload.get("text", "")).strip()
+        dummy_audio = np.zeros(1600, dtype=np.float32)
+        res = emo.analyze(dummy_audio, transcript=text)
+        await broadcaster.broadcast("emotion_detected", {
+            "emotion": res.emotion.value,
+            "confidence": res.confidence,
+            "empathy_prompt": res.empathy_prompt,
+            "prosody_delta": res.prosody_delta,
+        })
+        return res.to_dict()
 
     @app.get("/api/sessions")
     async def get_sessions():
@@ -392,6 +429,7 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                     "speech_rate": getattr(app.state, "prosody_manager", default_prosody_manager).config.speech_rate,
                     "wakeword_enabled": getattr(app.state, "wake_detector", wake_detector).config.enabled,
                     "wake_phrase": getattr(app.state, "wake_detector", wake_detector).config.wake_phrase,
+                    "emotion_enabled": getattr(app.state, "emotion_classifier", emotion_classifier).config.enabled,
                 },
                 "timestamp": time.time(),
             })
@@ -474,6 +512,17 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                                         transcript = cmd if cmd else transcript
 
                                     await websocket.send_text(json.dumps({"type": "transcript", "text": transcript}))
+
+                                    # Phase 18: Real-time Acoustic Emotion Detection
+                                    emo_cls = getattr(app.state, "emotion_classifier", emotion_classifier)
+                                    if emo_cls and emo_cls.config.enabled:
+                                        emo_res = emo_cls.analyze(completed_audio, transcript, sample_rate=settings.audio_sample_rate)
+                                        await broadcaster.broadcast("emotion_detected", {
+                                            "emotion": emo_res.emotion.value,
+                                            "confidence": emo_res.confidence,
+                                            "empathy_prompt": emo_res.empathy_prompt,
+                                            "prosody_delta": emo_res.prosody_delta,
+                                        })
                                     tool_matcher = getattr(orchestrator, "tool_matcher", None)
                                     tool_match = tool_matcher.match_and_execute(transcript) if tool_matcher else None
                                     if tool_match:

@@ -45,6 +45,7 @@
             <span id="mic-level-label">Mic RMS: 0.000</span>
             <span id="noise-floor-label">Floor: -46.0 dBFS</span>
             <span id="snr-label">SNR: 0.0 dB</span>
+            <span id="user-mood-pill">Mood: Neutral 😐</span>
           </div>
         </div>
 
@@ -107,6 +108,20 @@
               <option value="jarvis">"Jarvis"</option>
               <option value="assistant">"Assistant"</option>
             </select>
+          </div>
+          <div class="toggle-row">
+            <label class="switch">
+              <input type="checkbox" id="empathy-prompt-toggle" checked>
+              <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">Acoustic Empathy Prompting</span>
+          </div>
+          <div class="toggle-row">
+            <label class="switch">
+              <input type="checkbox" id="empathy-prosody-toggle" checked>
+              <span class="slider round"></span>
+            </label>
+            <span class="toggle-label">Dynamic Emotion Prosody Shaping</span>
           </div>
           <div class="control-row">
             <button class="btn-refresh" id="btn-calibrate-mic" style="width: 100%; margin-top: 4px;">🎯 Calibrate Ambient Noise</button>

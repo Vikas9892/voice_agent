@@ -209,6 +209,25 @@
       if (wakewordPhraseSelect && data.wake_phrase) {
         wakewordPhraseSelect.value = data.wake_phrase;
       }
+    } else if (type === 'emotion_detected') {
+      const moodPill = document.getElementById('user-mood-pill');
+      if (moodPill && data.emotion) {
+        const emojiMap = {
+          frustrated: '😤 Frustrated',
+          excited: '😃 Excited',
+          hesitant: '🤔 Hesitant',
+          calm: '😌 Calm',
+          neutral: '😐 Neutral',
+        };
+        const label = emojiMap[data.emotion] || data.emotion;
+        const pct = Math.round((data.confidence || 0.5) * 100);
+        moodPill.textContent = `Mood: ${label} (${pct}%)`;
+      }
+    } else if (type === 'emotion_config_updated') {
+      const promptToggle = document.getElementById('empathy-prompt-toggle');
+      const prosodyToggle = document.getElementById('empathy-prosody-toggle');
+      if (promptToggle && data.adapt_prompt !== undefined) promptToggle.checked = Boolean(data.adapt_prompt);
+      if (prosodyToggle && data.adapt_prosody !== undefined) prosodyToggle.checked = Boolean(data.adapt_prosody);
     }
   }
 
@@ -429,6 +448,47 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ wake_phrase: phrase }),
+      });
+    });
+  }
+
+  // Emotion & Empathy Controls
+  const empathyPromptToggle = document.getElementById('empathy-prompt-toggle');
+  const empathyProsodyToggle = document.getElementById('empathy-prosody-toggle');
+
+  async function loadEmotionConfig() {
+    try {
+      const resp = await fetch('/api/emotion/config');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (empathyPromptToggle && data.adapt_prompt !== undefined) {
+          empathyPromptToggle.checked = Boolean(data.adapt_prompt);
+        }
+        if (empathyProsodyToggle && data.adapt_prosody !== undefined) {
+          empathyProsodyToggle.checked = Boolean(data.adapt_prosody);
+        }
+      }
+    } catch (e) {
+      console.warn('Emotion config fetch error', e);
+    }
+  }
+
+  if (empathyPromptToggle) {
+    empathyPromptToggle.addEventListener('change', async (e) => {
+      await fetch('/api/emotion/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adapt_prompt: e.target.checked }),
+      });
+    });
+  }
+
+  if (empathyProsodyToggle) {
+    empathyProsodyToggle.addEventListener('change', async (e) => {
+      await fetch('/api/emotion/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adapt_prosody: e.target.checked }),
       });
     });
   }
@@ -845,6 +905,7 @@
   loadPersonas();
   loadTtsConfig();
   loadWakewordConfig();
+  loadEmotionConfig();
   loadSessions();
   loadKnowledge();
 })();

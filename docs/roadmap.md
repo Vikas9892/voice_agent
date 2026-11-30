@@ -247,4 +247,19 @@ This project is built strictly in modular vertical slices. Each phase produces a
   - [x] Compound commands (e.g. *"Hey Voice, what time is it?"*) extract the command and execute immediately in a single turn.
   - [x] Active session times out gracefully back to standby after user silence.
 
+---
+
+### ✅ Phase 18: Acoustic Emotion & Mood Classification with Dynamic Empathy Prompting & Prosody Adaptation [Completed]
+**Objective:** Detect real-time user vocal sentiment and acoustic emotion on CPU and dynamically modulate LLM empathy context and TTS prosody.
+- **Components:**
+  1. `app/audio/emotion.py`: `AcousticEmotionClassifier` evaluating pitch ($F_0$ via autocorrelation), energy RMS variance, zero-crossing rate, silence ratio, and lexical sentiment keywords to classify moods (`frustrated`, `excited`, `hesitant`, `calm`, `neutral`).
+  2. `app/llm/main_model.py`: System prompt injection supporting dynamic empathy guidance blocks.
+  3. `app/conversation/orchestrator.py`: Turn emotion evaluation, real-time `emotion_detected` event emission, transient empathy prompting, and temporary prosody shaping.
+  4. `app/api/server.py`: REST endpoints (`GET /api/emotion/config`, `POST /api/emotion/config`, `POST /api/emotion/analyze`) and WebSocket event streaming.
+  5. `app/static/`: Dashboard live mood badge with emoji indicators and empathy adaptation toggle controls.
+- **Acceptance Criteria:**
+  - [x] Pitch, energy, and zero-crossing analysis execute in < 1ms on CPU without external neural libraries.
+  - [x] Detected user emotion dynamically guides LLM system prompts and temporarily shapes TTS rate/pitch.
+  - [x] Web dashboard displays live mood telemetry badges and toggle controls.
+
 
