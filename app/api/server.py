@@ -173,23 +173,27 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
             "active": default_persona_manager.active_persona.name,
         }
 
+    async def _apply_active_persona(persona) -> None:
+        """Apply persona across LLM, prosody manager, TTS, and broadcast update."""
+        if orchestrator and hasattr(orchestrator, "llm") and hasattr(orchestrator.llm, "set_persona"):
+            orchestrator.llm.set_persona(persona)
+        prosody_mgr = getattr(app.state, "prosody_manager", default_prosody_manager)
+        prosody_mgr.set_rate(persona.speech_rate)
+        if orchestrator and hasattr(orchestrator, "tts") and hasattr(orchestrator.tts, "prosody"):
+            orchestrator.tts.prosody.speech_rate = persona.speech_rate
+        await broadcaster.broadcast("persona_changed", {
+            "name": persona.name,
+            "display_name": persona.display_name,
+            "speech_rate": persona.speech_rate,
+            "voice_model": persona.voice_model,
+        })
+
     @app.post("/api/personas/active")
     async def set_active_persona(payload: Dict[str, str]):
         name = payload.get("name", "")
         if default_persona_manager.set_active(name):
             persona = default_persona_manager.active_persona
-            if orchestrator and hasattr(orchestrator, "llm") and hasattr(orchestrator.llm, "set_persona"):
-                orchestrator.llm.set_persona(persona)
-            prosody_mgr = getattr(app.state, "prosody_manager", default_prosody_manager)
-            prosody_mgr.set_rate(persona.speech_rate)
-            if orchestrator and hasattr(orchestrator, "tts") and hasattr(orchestrator.tts, "prosody"):
-                orchestrator.tts.prosody.speech_rate = persona.speech_rate
-            await broadcaster.broadcast("persona_changed", {
-                "name": persona.name,
-                "display_name": persona.display_name,
-                "speech_rate": persona.speech_rate,
-                "voice_model": persona.voice_model,
-            })
+            await _apply_active_persona(persona)
             return {"status": "ok", "active": persona.name, "speech_rate": persona.speech_rate}
         raise HTTPException(status_code=404, detail="Persona not found")
 
@@ -513,8 +517,12 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
 
                                     await websocket.send_text(json.dumps({"type": "transcript", "text": transcript}))
 
-                                    # Phase 18: Real-time Acoustic Emotion Detection
+                                    # Phase 18: Real-time Acoustic Emotion Detection & Adaptation
                                     emo_cls = getattr(app.state, "emotion_classifier", emotion_classifier)
+                                    llm_ref_ws = getattr(orchestrator, "llm", None) if orchestrator else None
+                                    tts_ref_ws = getattr(orchestrator, "tts", None) if orchestrator else None
+                                    canc_ref = getattr(orchestrator, "cancellation", None) if orchestrator else None
+                                    saved_prosody = None
                                     if emo_cls and emo_cls.config.enabled:
                                         emo_res = emo_cls.analyze(completed_audio, transcript, sample_rate=settings.audio_sample_rate)
                                         await broadcaster.broadcast("emotion_detected", {
@@ -523,62 +531,78 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                                             "empathy_prompt": emo_res.empathy_prompt,
                                             "prosody_delta": emo_res.prosody_delta,
                                         })
-                                    tool_matcher = getattr(orchestrator, "tool_matcher", None)
-                                    tool_match = tool_matcher.match_and_execute(transcript) if tool_matcher else None
-                                    if tool_match:
-                                        _, _, response = tool_match
-                                        sentence_chunks = [response]
-                                    else:
-                                        from app.tts.sentence_splitter import StreamingSentenceChunker
-                                        chunker = StreamingSentenceChunker()
-                                        sentence_chunks = []
-                                        if orchestrator and hasattr(orchestrator, "llm"):
-                                            if hasattr(orchestrator.llm, "stream_generate"):
-                                                for token in orchestrator.llm.stream_generate(transcript):
-                                                    for s in chunker.add_token(token):
-                                                        sentence_chunks.append(s)
-                                                for s in chunker.flush():
-                                                    sentence_chunks.append(s)
-                                            else:
-                                                resp = orchestrator.llm.generate(transcript)
-                                                sentence_chunks = [resp]
+                                        saved_prosody = emo_cls.apply_adaptation(emo_res, llm_ref_ws, tts_ref_ws)
+
+                                    try:
+                                        if canc_ref and hasattr(canc_ref, "start_new_turn"):
+                                            canc_ref.start_new_turn()
+                                        tool_matcher = getattr(orchestrator, "tool_matcher", None)
+                                        tool_match = tool_matcher.match_and_execute(transcript) if tool_matcher else None
+                                        if tool_match:
+                                            _, _, response = tool_match
+                                            sentence_chunks = [response]
                                         else:
-                                            sentence_chunks = [f"Echo: {transcript}"]
+                                            from app.tts.sentence_splitter import StreamingSentenceChunker
+                                            chunker = StreamingSentenceChunker()
+                                            sentence_chunks = []
+                                            if orchestrator and hasattr(orchestrator, "llm"):
+                                                if hasattr(orchestrator.llm, "stream_generate"):
+                                                    for token in orchestrator.llm.stream_generate(transcript):
+                                                        if canc_ref and canc_ref.is_cancelled() is True:
+                                                            break
+                                                        for s in chunker.add_token(token):
+                                                            sentence_chunks.append(s)
+                                                    for s in chunker.flush():
+                                                        sentence_chunks.append(s)
+                                                else:
+                                                    resp = orchestrator.llm.generate(transcript)
+                                                    sentence_chunks = [resp]
+                                            else:
+                                                sentence_chunks = [f"Echo: {transcript}"]
 
-                                    full_response = " ".join(sentence_chunks)
-                                    await websocket.send_text(json.dumps({"type": "agent_response", "text": full_response}))
+                                        full_response = " ".join(sentence_chunks)
+                                        await websocket.send_text(json.dumps({"type": "agent_response", "text": full_response}))
 
-                                    if orchestrator and hasattr(orchestrator, "tts"):
-                                        recorded_agent_chunks = []
-                                        for idx, s in enumerate(sentence_chunks):
-                                            tts_chunk = await loop.run_in_executor(
-                                                getattr(orchestrator, "executor", None),
-                                                orchestrator.tts.synthesize,
-                                                s,
-                                                settings.tts_sample_rate,
+                                        if orchestrator and hasattr(orchestrator, "tts"):
+                                            recorded_agent_chunks = []
+                                            for idx, s in enumerate(sentence_chunks):
+                                                if canc_ref and canc_ref.is_cancelled() is True:
+                                                    break
+                                                tts_chunk = await loop.run_in_executor(
+                                                    getattr(orchestrator, "executor", None),
+                                                    orchestrator.tts.synthesize,
+                                                    s,
+                                                    settings.tts_sample_rate,
+                                                )
+                                                if len(tts_chunk) > 0:
+                                                    recorded_agent_chunks.append(tts_chunk)
+                                                    await websocket.send_bytes(tts_chunk.tobytes())
+                                            rec_ref = getattr(app.state, "session_recorder", recorder)
+                                            if rec_ref:
+                                                agent_audio = np.concatenate(recorded_agent_chunks) if recorded_agent_chunks else None
+                                                turn_count = len(rec_ref._load_manifest().get("turns", [])) + 1
+                                                await loop.run_in_executor(
+                                                    getattr(orchestrator, "executor", None),
+                                                    lambda: rec_ref.record_turn(
+                                                        turn_id=turn_count,
+                                                        user_audio=completed_audio,
+                                                        agent_audio=agent_audio,
+                                                        user_sample_rate=settings.audio_sample_rate,
+                                                        agent_sample_rate=settings.tts_sample_rate,
+                                                        user_text=transcript,
+                                                        agent_text=full_response,
+                                                        persona=default_persona_manager.active_persona.name,
+                                                    ),
+                                                )
+                                            await websocket.send_text(
+                                                json.dumps({
+                                                    "type": "playback_complete",
+                                                    "sample_rate": settings.tts_sample_rate,
+                                                })
                                             )
-                                            if len(tts_chunk) > 0:
-                                                recorded_agent_chunks.append(tts_chunk)
-                                                await websocket.send_bytes(tts_chunk.tobytes())
-                                        await websocket.send_text(
-                                            json.dumps({
-                                                "type": "playback_complete",
-                                                "sample_rate": settings.tts_sample_rate,
-                                            })
-                                        )
-                                        if recorder:
-                                            agent_audio = np.concatenate(recorded_agent_chunks) if recorded_agent_chunks else None
-                                            turn_count = len(recorder._load_manifest().get("turns", [])) + 1
-                                            recorder.record_turn(
-                                                turn_id=turn_count,
-                                                user_audio=completed_audio,
-                                                agent_audio=agent_audio,
-                                                user_sample_rate=settings.audio_sample_rate,
-                                                agent_sample_rate=settings.tts_sample_rate,
-                                                user_text=transcript,
-                                                agent_text=full_response,
-                                                persona=default_persona_manager.active_persona.name,
-                                            )
+                                    finally:
+                                        if emo_cls:
+                                            emo_cls.restore_adaptation(saved_prosody, llm_ref_ws, tts_ref_ws)
                 elif "text" in message and message["text"]:
                     try:
                         req = json.loads(message["text"])
@@ -592,9 +616,13 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                         elif action == "set_persona":
                             pname = req.get("name", "")
                             if default_persona_manager.set_active(pname):
-                                if orchestrator and hasattr(orchestrator, "llm"):
-                                    orchestrator.llm.set_persona(default_persona_manager.active_persona)
-                                await websocket.send_text(json.dumps({"type": "persona_updated", "persona": pname}))
+                                persona = default_persona_manager.active_persona
+                                await _apply_active_persona(persona)
+                                await websocket.send_text(json.dumps({
+                                    "type": "persona_updated",
+                                    "persona": pname,
+                                    "speech_rate": persona.speech_rate,
+                                }))
                     except json.JSONDecodeError:
                         pass
         except WebSocketDisconnect:

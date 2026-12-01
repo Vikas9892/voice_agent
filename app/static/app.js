@@ -499,6 +499,7 @@
   let micMediaStream = null;
   let micSourceNode = null;
   let processorNode = null;
+  let silentGainNode = null;
   let activeAudioSource = null;
   let isCallActive = false;
 
@@ -556,7 +557,11 @@
         };
 
         micSourceNode.connect(processorNode);
-        processorNode.connect(audioContext.destination);
+        // Route through zero-gain node so raw mic never loops back into local speakers
+        silentGainNode = audioContext.createGain();
+        silentGainNode.gain.value = 0;
+        processorNode.connect(silentGainNode);
+        silentGainNode.connect(audioContext.destination);
       };
 
       voiceWs.onmessage = async (event) => {
@@ -642,6 +647,10 @@
     if (processorNode) {
       processorNode.disconnect();
       processorNode = null;
+    }
+    if (silentGainNode) {
+      silentGainNode.disconnect();
+      silentGainNode = null;
     }
     if (micSourceNode) {
       micSourceNode.disconnect();
