@@ -186,13 +186,14 @@ class AcousticEmotionClassifier:
         pitch_mean = float(np.mean(pitches)) if pitches else 120.0
         pitch_std = float(np.std(pitches)) if len(pitches) > 1 else 0.0
 
-        # Temporal speech rate estimate: envelope peak rate
+        # Temporal speech rate estimate: vectorized envelope peak rate
         envelope = np.abs(audio)
-        peaks = 0
         thresh = overall_rms * 1.2
-        for i in range(1, len(envelope) - 1):
-            if envelope[i] > thresh and envelope[i] > envelope[i - 1] and envelope[i] > envelope[i + 1]:
-                peaks += 1
+        if len(envelope) > 2:
+            mid = envelope[1:-1]
+            peaks = int(np.sum((mid > thresh) & (mid > envelope[:-2]) & (mid > envelope[2:])))
+        else:
+            peaks = 0
         duration_sec = max(len(audio) / sample_rate, 0.1)
         tempo = min(peaks / duration_sec, 15.0)
 
@@ -222,9 +223,8 @@ class AcousticEmotionClassifier:
         lex_hesitant = len(clean_words & self.HESITATION_KEYWORDS)
         lex_calm = len(clean_words & self.CALM_KEYWORDS)
 
-        # Baseline scores
+        # Score non-neutral candidate moods
         scores = {
-            UserEmotion.NEUTRAL: 0.40,
             UserEmotion.EXCITED: 0.0,
             UserEmotion.FRUSTRATED: 0.0,
             UserEmotion.HESITANT: 0.0,
@@ -247,11 +247,12 @@ class AcousticEmotionClassifier:
         scores[UserEmotion.HESITANT] += lex_hesitant * 0.35
         scores[UserEmotion.CALM] += lex_calm * 0.35
 
-        # Rank winning emotion
+        # Rank winning emotion adjusted by configured sensitivity (default 0.5 -> 0.45 threshold)
         best_emotion, top_score = max(scores.items(), key=lambda x: x[1])
         confidence = min(max(top_score, 0.40), 0.99)
+        threshold = max(0.25, min(0.70, 0.45 + (0.5 - self.config.sensitivity) * 0.4))
 
-        if top_score < 0.45:
+        if top_score < threshold:
             best_emotion = UserEmotion.NEUTRAL
             confidence = 0.50
 
@@ -262,6 +263,34 @@ class AcousticEmotionClassifier:
             empathy_prompt=self.EMPATHY_PROMPTS.get(best_emotion, ""),
             prosody_delta=self.PROSODY_DELTAS.get(best_emotion, {"speech_rate": 1.0, "pitch_factor": 1.0}),
         )
+
+    def apply_adaptation(self, result: EmotionResult, llm: Any, tts: Any) -> Optional[Tuple[float, float]]:
+        """Apply empathy prompt and temporary prosody modulation; returns saved (speech_rate, pitch_factor) or None."""
+        if result.empathy_prompt and self.config.adapt_prompt and llm and hasattr(llm, "active_empathy_guidance"):
+            llm.active_empathy_guidance = result.empathy_prompt
+
+        if (
+            result.prosody_delta
+            and self.config.adapt_prosody
+            and tts
+            and hasattr(tts, "prosody")
+            and isinstance(getattr(tts.prosody, "speech_rate", None), (int, float))
+            and isinstance(getattr(tts.prosody, "pitch_factor", None), (int, float))
+        ):
+            orig_rate = tts.prosody.speech_rate
+            orig_pitch = tts.prosody.pitch_factor
+            tts.prosody.speech_rate = round(max(min(orig_rate * result.prosody_delta.get("speech_rate", 1.0), 2.0), 0.5), 2)
+            tts.prosody.pitch_factor = round(max(min(orig_pitch * result.prosody_delta.get("pitch_factor", 1.0), 2.0), 0.5), 2)
+            return (orig_rate, orig_pitch)
+        return None
+
+    @staticmethod
+    def restore_adaptation(saved_prosody: Optional[Tuple[float, float]], llm: Any, tts: Any) -> None:
+        """Restore base LLM empathy guidance and TTS prosody state after turn finishes or cancels."""
+        if llm and hasattr(llm, "active_empathy_guidance"):
+            llm.active_empathy_guidance = None
+        if saved_prosody and tts and hasattr(tts, "prosody"):
+            tts.prosody.speech_rate, tts.prosody.pitch_factor = saved_prosody
 
 
 default_emotion_classifier = AcousticEmotionClassifier()

@@ -177,25 +177,36 @@ class StreamingVoiceOrchestrator:
                 "empathy_prompt": active_emotion.empathy_prompt,
                 "prosody_delta": active_emotion.prosody_delta,
             })
-            if active_emotion.empathy_prompt and self.emotion_classifier.config.adapt_prompt and hasattr(self.llm, "active_empathy_guidance"):
-                self.llm.active_empathy_guidance = active_emotion.empathy_prompt
-
-            if (
-                active_emotion.prosody_delta
-                and self.emotion_classifier.config.adapt_prosody
-                and hasattr(self.tts, "prosody")
-                and hasattr(self.tts.prosody, "speech_rate")
-            ):
-                orig_rate = self.tts.prosody.speech_rate
-                orig_pitch = self.tts.prosody.pitch_factor
-                delta_rate = active_emotion.prosody_delta.get("speech_rate", 1.0)
-                delta_pitch = active_emotion.prosody_delta.get("pitch_factor", 1.0)
-                self.tts.prosody.speech_rate = round(max(min(orig_rate * delta_rate, 2.0), 0.5), 2)
-                self.tts.prosody.pitch_factor = round(max(min(orig_pitch * delta_pitch, 2.0), 0.5), 2)
-                original_prosody = (orig_rate, orig_pitch)
+            original_prosody = self.emotion_classifier.apply_adaptation(active_emotion, self.llm, self.tts)
 
         print(f"\n[User (Turn {turn_id})]: {transcript}")
         self._emit("final_transcript", {"turn_id": turn_id, "text": transcript})
+
+        try:
+            await self._execute_turn_pipeline(
+                transcript=transcript,
+                audio_buffer=audio_buffer,
+                turn_id=turn_id,
+                metrics=metrics,
+                speculative_task=speculative_task,
+                active_emotion=active_emotion,
+                loop=loop,
+            )
+        finally:
+            if self.emotion_classifier:
+                self.emotion_classifier.restore_adaptation(original_prosody, self.llm, self.tts)
+
+    async def _execute_turn_pipeline(
+        self,
+        transcript: str,
+        audio_buffer: np.ndarray,
+        turn_id: int,
+        metrics: TurnMetrics,
+        speculative_task: asyncio.Task | None,
+        active_emotion,
+        loop: asyncio.AbstractEventLoop,
+    ):
+        """Run tool matching / LLM streaming -> pipelined TTS -> playback and recording."""
 
         # Check for rapid tool intent match (e.g. time, math, system stats, notes)
         tool_match = self.tool_matcher.match_and_execute(transcript) if self.tool_matcher else None
@@ -330,12 +341,6 @@ class StreamingVoiceOrchestrator:
 
         full_response = " ".join(played_sentences).strip()
         metrics.mark("main_llm_generation_completed")
-
-        # Reset active empathy prompt and prosody
-        if hasattr(self.llm, "active_empathy_guidance"):
-            self.llm.active_empathy_guidance = None
-        if original_prosody and hasattr(self.tts, "prosody"):
-            self.tts.prosody.speech_rate, self.tts.prosody.pitch_factor = original_prosody
 
         if interrupted or self.cancellation.is_cancelled():
             summary = self.metrics_logger.record_turn(metrics)

@@ -36,7 +36,6 @@ def run_turn(
 ) -> dict:
     """Execute one complete voice turn: Record -> STT -> (Tool || LLM) -> TTS -> Playback."""
     metrics = {}
-    matcher = tool_matcher or FastToolMatcher()
     print("\n--- Listening... (Speak now) ---")
     t0 = time.perf_counter()
 
