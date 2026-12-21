@@ -1,9 +1,7 @@
-import asyncio
 from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from app.conversation.cancellation import CancellationCoordinator
 from app.conversation.orchestrator import StreamingVoiceOrchestrator
 from app.conversation.turn_manager import TurnManager
 from app.tools.builtin import FastToolMatcher

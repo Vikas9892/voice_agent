@@ -6,7 +6,6 @@ from app.audio.emotion import (
     AcousticEmotionClassifier,
     AcousticFeatures,
     EmotionConfig,
-    EmotionResult,
     UserEmotion,
 )
 from app.conversation.orchestrator import StreamingVoiceOrchestrator

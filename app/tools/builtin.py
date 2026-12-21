@@ -1,10 +1,9 @@
 import ast
 import datetime
-import math
 import os
 import platform
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from app.tools.registry import default_registry, ToolRegistry
 
@@ -98,7 +97,7 @@ def manage_notes(action: str = "list", note: str = "") -> str:
         if not _voice_notes:
             return "You have no saved notes."
         items = [f"{i+1}. {n}" for i, n in enumerate(_voice_notes)]
-        return f"Your notes:\n" + "\n".join(items)
+        return "Your notes:\n" + "\n".join(items)
 
 
 @default_registry.register(

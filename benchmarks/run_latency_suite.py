@@ -21,10 +21,10 @@ TEST_UTTERANCES = [
 
 def run_benchmark(num_turns: int = 5, output_file: str = "benchmarks/results.json") -> dict:
     """Run automated benchmark suite measuring STT, LLM, TTS, and turnaround p50/p90/p95."""
-    print(f"\n=======================================================")
+    print("\n=======================================================")
     print(f"Starting Voice Pipeline Latency Benchmark (N = {num_turns})")
     print(f"Target CPU: {settings.stt_device} | STT: {settings.stt_model_size} | LLM: {settings.llm_model}")
-    print(f"=======================================================\n")
+    print("=======================================================\n")
 
     stt = LocalSTT(model_size=settings.stt_model_size, device=settings.stt_device, compute_type=settings.stt_compute_type)
     llm = LocalLLM(base_url=settings.llm_base_url, model=settings.llm_model)

@@ -1,6 +1,5 @@
 import argparse
 import asyncio
-import sys
 import time
 import numpy as np
 

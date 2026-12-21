@@ -3,7 +3,7 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, Set
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,15 +13,15 @@ from fastapi.staticfiles import StaticFiles
 import numpy as np
 
 from app.audio.agc import AutoGainController
-from app.audio.emotion import AcousticEmotionClassifier, default_emotion_classifier, EmotionConfig, UserEmotion
+from app.audio.emotion import AcousticEmotionClassifier, UserEmotion
 from app.audio.noise_profiler import AmbientNoiseProfiler
 from app.audio.session_recorder import SessionAudioRecorder
-from app.audio.wakeword import WakeWordConfig, WakeWordDetector, default_wake_detector, synthesize_chime
+from app.audio.wakeword import WakeWordDetector, synthesize_chime
 from app.config import settings
 from app.knowledge.retriever import LocalKnowledgeBase
 from app.llm.personas import default_persona_manager
 from app.observability.metrics import MetricsLogger
-from app.tts.prosody import ProsodyConfig, ProsodyManager, default_prosody_manager
+from app.tts.prosody import ProsodyManager, default_prosody_manager
 
 
 class EventBroadcaster:

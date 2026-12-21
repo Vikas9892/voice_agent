@@ -2,7 +2,6 @@ import asyncio
 import json
 import numpy as np
 import pytest
-from pathlib import Path
 from unittest.mock import MagicMock
 
 from app.audio.session_recorder import SessionAudioRecorder

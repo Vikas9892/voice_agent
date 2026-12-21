@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 from starlette.testclient import TestClient
 from unittest.mock import MagicMock
 

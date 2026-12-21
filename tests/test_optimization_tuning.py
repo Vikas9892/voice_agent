@@ -1,15 +1,12 @@
-import json
 import os
 from unittest.mock import MagicMock, patch
 import numpy as np
 
 from app.audio.vad import SileroVAD
-from app.config import settings
-from app.conversation.state import TurnState
 from app.conversation.turn_manager import TurnManager
 from app.lifecycle import PrewarmingManager, configure_cpu_affinity
 from app.stt.local_stt import LocalSTT
-from benchmarks.tune_pipeline import profile_chunk_sizes, run_tuning_suite
+from benchmarks.tune_pipeline import run_tuning_suite
 
 
 def test_vad_variable_chunk_sizes():

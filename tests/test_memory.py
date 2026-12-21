@@ -1,8 +1,6 @@
 import os
-import shutil
-import pytest
 
-from app.conversation.memory import ConversationMemory, TurnRecord
+from app.conversation.memory import ConversationMemory
 from app.llm.main_model import LocalLLM
 
 

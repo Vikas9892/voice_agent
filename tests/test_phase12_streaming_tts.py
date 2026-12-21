@@ -1,7 +1,6 @@
-import asyncio
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from app.api.server import create_app
 from app.audio.vad import SileroVAD
