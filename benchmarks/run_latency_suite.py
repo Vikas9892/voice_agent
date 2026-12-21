@@ -52,7 +52,7 @@ def run_benchmark(num_turns: int = 5, output_file: str = "benchmarks/results.jso
 
         # 3. TTS
         m.mark("tts_request_started")
-        audio = tts.synthesize(response)
+        tts.synthesize(response)
         m.mark("tts_first_audio_ready")
         m.mark("agent_first_audio_played")
         m.mark("main_answer_first_audio_played")

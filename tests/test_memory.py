@@ -63,5 +63,5 @@ def test_llm_with_memory():
     assert "Hello there!" in resp1
     assert len(mem.turns) == 1
 
-    resp2 = llm.generate("Remember this?")
+    llm.generate("Remember this?")
     assert len(mem.turns) == 2
