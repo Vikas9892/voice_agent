@@ -1,0 +1,16 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libportaudio2
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen --python 3.12 --extra server --extra stt --extra tts --extra dev
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync pytest -q
