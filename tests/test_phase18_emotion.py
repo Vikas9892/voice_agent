@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 import numpy as np
 import pytest
 
@@ -6,7 +7,6 @@ from app.audio.emotion import (
     AcousticEmotionClassifier,
     AcousticFeatures,
     EmotionConfig,
-    EmotionResult,
     UserEmotion,
 )
 from app.conversation.orchestrator import StreamingVoiceOrchestrator

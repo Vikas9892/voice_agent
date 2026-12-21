@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock
+
 import numpy as np
-import pytest
 
 from app.llm.personas import PersonaManager
 from app.tts.local_tts import LocalTTS

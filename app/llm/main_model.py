@@ -1,5 +1,6 @@
 import json
 from typing import TYPE_CHECKING, Iterator, Optional
+
 import httpx
 
 if TYPE_CHECKING:

@@ -1,6 +1,7 @@
 import json
 import os
 from unittest.mock import MagicMock, patch
+
 import numpy as np
 
 from benchmarks.run_latency_suite import run_benchmark

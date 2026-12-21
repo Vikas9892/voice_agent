@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock
+
 import numpy as np
-import pytest
 
 from app.audio.echo_cancellation import AcousticEchoSuppressor
 from app.audio.vad import SileroVAD

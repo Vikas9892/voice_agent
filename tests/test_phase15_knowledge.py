@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from app.knowledge.retriever import LocalKnowledgeBase
 from app.llm.main_model import LocalLLM
@@ -12,7 +13,7 @@ def test_knowledge_base_add_search_and_remove():
         content="The office WiFi network is Studio5G and the guest password is coffee-beans.",
         doc_id="wifi",
     )
-    doc2 = kb.add_document(
+    kb.add_document(
         title="Release Schedule",
         content="Deployments happen every Tuesday at 10 AM UTC after pytest passes.",
         doc_id="release",

@@ -1,6 +1,4 @@
-import json
 import numpy as np
-import pytest
 from starlette.testclient import TestClient
 
 from app.api.server import create_app

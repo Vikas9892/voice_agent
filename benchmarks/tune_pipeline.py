@@ -1,6 +1,7 @@
 import argparse
 import json
 import time
+
 import numpy as np
 
 from app.audio.vad import SileroVAD

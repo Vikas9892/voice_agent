@@ -1,7 +1,8 @@
 import asyncio
+from unittest.mock import MagicMock, patch
+
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
 
 from app.conversation.cancellation import CancellationCoordinator
 from app.conversation.orchestrator import StreamingVoiceOrchestrator
@@ -50,7 +51,7 @@ async def test_orchestrator_barge_in_cancels_playback():
 
     dummy_audio = np.zeros(16000, dtype=np.float32)
 
-    with patch("app.conversation.orchestrator.play_audio") as mock_play, \
+    with patch("app.conversation.orchestrator.play_audio"), \
          patch("app.conversation.orchestrator.stop_playback") as mock_stop:
 
         # Launch handle_turn task

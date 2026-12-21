@@ -1,11 +1,7 @@
-import json
 import numpy as np
-import pytest
 from starlette.testclient import TestClient
 
 from app.api.server import create_app
-from app.conversation.turn_manager import TurnManager
-from app.conversation.orchestrator import StreamingVoiceOrchestrator
 from app.conversation.state import TurnState
 
 

@@ -1,7 +1,7 @@
 import argparse
 import asyncio
-import sys
 import time
+
 import numpy as np
 
 from app.audio.agc import AutoGainController
@@ -90,6 +90,7 @@ def run_turn(
 async def run_with_dashboard(orchestrator: StreamingVoiceOrchestrator, port: int = 8000, max_turns: int | None = None):
     """Run streaming voice agent with embedded FastAPI WebSocket dashboard."""
     import uvicorn
+
     from app.api.server import create_app
     app = create_app(orchestrator=orchestrator)
     config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level="warning")

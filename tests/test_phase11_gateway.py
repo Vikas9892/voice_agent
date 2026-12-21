@@ -1,10 +1,10 @@
 import json
-import pytest
+
 from starlette.testclient import TestClient
 
 from app.api.server import create_app
 from app.llm.main_model import LocalLLM
-from app.llm.personas import Persona, PersonaManager, default_persona_manager
+from app.llm.personas import PersonaManager
 
 
 def test_persona_manager():

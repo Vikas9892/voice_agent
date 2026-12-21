@@ -1,9 +1,8 @@
-import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from app.conversation.memory import ConversationMemory
 from app.llm.main_model import LocalLLM
-from app.tts.sentence_splitter import StreamingSentenceChunker, ABBREVIATIONS
+from app.tts.sentence_splitter import StreamingSentenceChunker
 
 
 def test_chunker_basic_sentence_split():

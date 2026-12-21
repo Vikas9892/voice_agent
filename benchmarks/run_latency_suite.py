@@ -1,6 +1,7 @@
 import argparse
 import json
 import time
+
 import numpy as np
 
 from app.config import settings
@@ -8,7 +9,6 @@ from app.llm.main_model import LocalLLM
 from app.observability.metrics import MetricsLogger
 from app.stt.local_stt import LocalSTT
 from app.tts.local_tts import LocalTTS
-
 
 TEST_UTTERANCES = [
     "What is the weather like today?",
@@ -21,10 +21,10 @@ TEST_UTTERANCES = [
 
 def run_benchmark(num_turns: int = 5, output_file: str = "benchmarks/results.json") -> dict:
     """Run automated benchmark suite measuring STT, LLM, TTS, and turnaround p50/p90/p95."""
-    print(f"\n=======================================================")
+    print("\n=======================================================")
     print(f"Starting Voice Pipeline Latency Benchmark (N = {num_turns})")
     print(f"Target CPU: {settings.stt_device} | STT: {settings.stt_model_size} | LLM: {settings.llm_model}")
-    print(f"=======================================================\n")
+    print("=======================================================\n")
 
     stt = LocalSTT(model_size=settings.stt_model_size, device=settings.stt_device, compute_type=settings.stt_compute_type)
     llm = LocalLLM(base_url=settings.llm_base_url, model=settings.llm_model)
@@ -52,7 +52,7 @@ def run_benchmark(num_turns: int = 5, output_file: str = "benchmarks/results.jso
 
         # 3. TTS
         m.mark("tts_request_started")
-        audio = tts.synthesize(response)
+        tts.synthesize(response)
         m.mark("tts_first_audio_ready")
         m.mark("agent_first_audio_played")
         m.mark("main_answer_first_audio_played")

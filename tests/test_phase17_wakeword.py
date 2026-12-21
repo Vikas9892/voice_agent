@@ -1,16 +1,15 @@
 import time
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
+
 import numpy as np
 import pytest
 
 from app.audio.wakeword import (
-    WakeResult,
     WakeWordConfig,
     WakeWordDetector,
     synthesize_chime,
 )
 from app.conversation.orchestrator import StreamingVoiceOrchestrator
-from app.conversation.state import TurnState
 
 
 def test_wakeword_config_defaults_and_serialization():

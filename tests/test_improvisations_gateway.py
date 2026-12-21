@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
-from fastapi.testclient import TestClient
+
 import numpy as np
+from fastapi.testclient import TestClient
 
 from app.api.server import create_app
 from app.audio.emotion import AcousticEmotionClassifier, EmotionConfig

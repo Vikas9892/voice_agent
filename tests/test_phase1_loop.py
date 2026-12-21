@@ -1,5 +1,7 @@
-import numpy as np
 from unittest.mock import MagicMock
+
+import numpy as np
+
 from app.main import run_turn
 
 

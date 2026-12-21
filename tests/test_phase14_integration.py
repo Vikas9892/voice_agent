@@ -1,7 +1,7 @@
-import numpy as np
-import pytest
-from starlette.testclient import TestClient
 from unittest.mock import MagicMock
+
+import numpy as np
+from starlette.testclient import TestClient
 
 from app.api.server import create_app
 from app.audio.agc import AutoGainController
