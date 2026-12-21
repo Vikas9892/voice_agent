@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 from starlette.testclient import TestClient
 
 from app.api.server import create_app

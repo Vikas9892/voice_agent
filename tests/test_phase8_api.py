@@ -1,9 +1,9 @@
 import pytest
 from starlette.testclient import TestClient
 
-from app.api.server import create_app, broadcaster
-from app.observability.metrics import MetricsLogger
+from app.api.server import broadcaster, create_app
 from app.config import settings
+from app.observability.metrics import MetricsLogger
 
 
 def test_api_health_endpoint():

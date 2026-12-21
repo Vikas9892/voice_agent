@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 import numpy as np
 
 from app.lifecycle import PrewarmingManager

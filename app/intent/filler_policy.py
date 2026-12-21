@@ -1,7 +1,6 @@
-from collections import deque
 import random
 import re
-
+from collections import deque
 
 GREETING_PATTERNS = {"hi", "hello", "hey", "good morning", "good evening", "how are you", "what's up"}
 SHORT_RESPONSES = {"yes", "no", "yeah", "nope", "okay", "ok", "thanks", "thank you", "bye", "goodbye"}

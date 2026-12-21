@@ -1,7 +1,8 @@
 import asyncio
+from unittest.mock import MagicMock, patch
+
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
 
 from app.conversation.cancellation import CancellationCoordinator
 from app.conversation.orchestrator import StreamingVoiceOrchestrator

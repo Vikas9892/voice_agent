@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 from app.knowledge.retriever import LocalKnowledgeBase
 from app.llm.main_model import LocalLLM

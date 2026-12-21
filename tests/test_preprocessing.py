@@ -1,4 +1,5 @@
 import numpy as np
+
 from app.audio.preprocessing import (
     apply_noise_gate,
     apply_preemphasis,

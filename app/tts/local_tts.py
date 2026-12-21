@@ -1,5 +1,6 @@
 import os
 from typing import Iterable, Iterator, Optional, Tuple, Union
+
 import numpy as np
 
 from app.tts.prosody import ProsodyConfig

@@ -1,6 +1,8 @@
+from unittest.mock import MagicMock
+
 import numpy as np
 import pytest
-from unittest.mock import MagicMock
+from fastapi.testclient import TestClient
 
 from app.api.server import create_app
 from app.audio.vad import SileroVAD
@@ -10,7 +12,6 @@ from app.conversation.turn_manager import TurnManager
 from app.llm.main_model import LocalLLM
 from app.stt.local_stt import LocalSTT
 from app.tts.local_tts import LocalTTS
-from fastapi.testclient import TestClient
 
 
 def test_local_tts_stream_synthesize():

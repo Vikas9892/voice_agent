@@ -5,12 +5,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Set
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-
-import numpy as np
 
 from app.audio.agc import AutoGainController
 from app.audio.emotion import AcousticEmotionClassifier, UserEmotion
@@ -542,7 +541,9 @@ def create_app(orchestrator=None, metrics_logger: MetricsLogger | None = None) -
                                             _, _, response = tool_match
                                             sentence_chunks = [response]
                                         else:
-                                            from app.tts.sentence_splitter import StreamingSentenceChunker
+                                            from app.tts.sentence_splitter import (
+                                                StreamingSentenceChunker,
+                                            )
                                             chunker = StreamingSentenceChunker()
                                             sentence_chunks = []
                                             if orchestrator and hasattr(orchestrator, "llm"):

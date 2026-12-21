@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 import numpy as np
 
 from app.audio.echo_cancellation import AcousticEchoSuppressor

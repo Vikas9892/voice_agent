@@ -1,5 +1,7 @@
-import numpy as np
 from typing import TYPE_CHECKING, Optional
+
+import numpy as np
+
 from app.audio.vad import SileroVAD
 from app.conversation.state import TurnState
 

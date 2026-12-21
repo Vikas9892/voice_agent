@@ -1,5 +1,5 @@
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 QUESTION_STARTERS = {
     "what", "why", "how", "who", "where", "when", "which",

@@ -5,7 +5,7 @@ import platform
 import re
 from typing import List, Optional, Tuple
 
-from app.tools.registry import default_registry, ToolRegistry
+from app.tools.registry import ToolRegistry, default_registry
 
 _voice_notes: List[str] = []
 

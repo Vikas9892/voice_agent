@@ -1,5 +1,6 @@
 import os
 from unittest.mock import MagicMock, patch
+
 import numpy as np
 
 from app.audio.vad import SileroVAD

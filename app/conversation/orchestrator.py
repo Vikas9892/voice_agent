@@ -1,4 +1,5 @@
 import asyncio
+
 import numpy as np
 
 from app.audio.emotion import AcousticEmotionClassifier, default_emotion_classifier

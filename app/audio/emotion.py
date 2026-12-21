@@ -1,7 +1,8 @@
+import re
 from dataclasses import dataclass, field
 from enum import Enum
-import re
 from typing import Any, Dict, List, Optional, Set, Tuple
+
 import numpy as np
 
 

@@ -1,6 +1,7 @@
 import argparse
 import json
 import time
+
 import numpy as np
 
 from app.config import settings
@@ -8,7 +9,6 @@ from app.llm.main_model import LocalLLM
 from app.observability.metrics import MetricsLogger
 from app.stt.local_stt import LocalSTT
 from app.tts.local_tts import LocalTTS
-
 
 TEST_UTTERANCES = [
     "What is the weather like today?",
